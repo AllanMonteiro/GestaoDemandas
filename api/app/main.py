@@ -2,9 +2,11 @@
 import time
 from contextlib import asynccontextmanager
 from datetime import date
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
 
 logger = logging.getLogger(__name__)
@@ -172,21 +174,31 @@ def _seed_evidence_types() -> None:
 
 
 def _seed_admin_user() -> None:
+    initial_password = settings.ADMIN_INITIAL_PASSWORD.strip()
     with SessionLocal() as db:
         admin = db.scalar(select(User).where(User.email == 'admin@local'))
         if admin:
             if admin.needs_password_change:
-                admin.password_hash = hash_password(settings.ADMIN_INITIAL_PASSWORD)
+                if not initial_password:
+                    logger.warning(
+                        'ADMIN_INITIAL_PASSWORD não definido; mantendo senha atual do admin@local.'
+                    )
+                    return
+                admin.password_hash = hash_password(initial_password)
                 admin.is_locked = False
                 admin.failed_login_attempts = 0
                 db.commit()
             return
+        if not initial_password:
+            raise RuntimeError(
+                'ADMIN_INITIAL_PASSWORD deve ser definido para criar o usuário admin@local.'
+            )
         db.add(
             User(
                 nome='Administrador',
                 email='admin@local',
                 role=RoleEnum.ADMIN,
-                password_hash=hash_password(settings.ADMIN_INITIAL_PASSWORD),
+                password_hash=hash_password(initial_password),
                 needs_password_change=True,
             )
         )
@@ -234,6 +246,34 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title=settings.APP_NAME, version='1.0.0', lifespan=lifespan)
 
+ALLOWED_ORIGINS = {origin.rstrip('/') for origin in settings.cors_origins()}
+UNSAFE_HTTP_METHODS = frozenset({'POST', 'PUT', 'PATCH', 'DELETE'})
+
+
+@app.middleware('http')
+async def csrf_origin_check(request: Request, call_next):
+    if (
+        request.method in UNSAFE_HTTP_METHODS
+        and 'access_token' in request.cookies
+        and not request.headers.get('authorization')
+    ):
+        origin = request.headers.get('origin')
+        referer = request.headers.get('referer')
+        candidate = ''
+        if origin:
+            candidate = origin.rstrip('/')
+        elif referer:
+            parsed = urlsplit(referer)
+            if parsed.scheme and parsed.netloc:
+                candidate = f'{parsed.scheme}://{parsed.netloc}'.rstrip('/')
+        if candidate and candidate not in ALLOWED_ORIGINS:
+            return JSONResponse(
+                status_code=403,
+                content={'detail': 'Origem da requisição não permitida.'},
+            )
+    return await call_next(request)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins(),
@@ -253,6 +293,11 @@ app.include_router(demanda_gestao.router)
 @app.get('/')
 def root() -> dict[str, str]:
     return {'mensagem': 'API de gestao de projetos em execucao. Acesse /docs para documentacao.'}
+
+
+@app.get('/api/live')
+def live() -> dict[str, str]:
+    return {'status': 'ok'}
 
 
 @app.get('/api/health')

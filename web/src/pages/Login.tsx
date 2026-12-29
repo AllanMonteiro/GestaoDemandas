@@ -1,10 +1,10 @@
 import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { api, LoginResponse } from '../api';
+import { api } from '../api';
 
 type Props = {
-  onLogin: (token: string) => Promise<void>;
+  onLogin: () => Promise<void>;
 };
 
 export default function Login({ onLogin }: Props) {
@@ -19,9 +19,8 @@ export default function Login({ onLogin }: Props) {
     setErro('');
     setLoading(true);
     try {
-      const { data } = await api.post<LoginResponse>('/auth/login', { email, senha });
-      localStorage.setItem('token', data.access_token);
-      await onLogin(data.access_token);
+      await api.post('/auth/login', { email, senha });
+      await onLogin();
       navigate('/');
     } catch (err: any) {
       setErro(err?.response?.data?.detail || 'Falha no login.');

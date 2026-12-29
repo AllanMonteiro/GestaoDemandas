@@ -21,7 +21,13 @@ Demandas/
 
 ## Subir ambiente
 
-1. Suba os containers:
+1. Copie o arquivo de exemplo e defina credenciais próprias:
+
+```bash
+cp .env.example .env
+```
+
+2. Suba os containers:
 
 ```bash
 docker compose up --build
@@ -46,7 +52,7 @@ docker compose exec api alembic upgrade head
 ## Credencial inicial
 
 - Email: `admin@local`
-- Senha: `admin123`
+- Senha: definida pela variável `ADMIN_INITIAL_PASSWORD`
 
 ## Funcionalidades de Gestao de Projetos
 

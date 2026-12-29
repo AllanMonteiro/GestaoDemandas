@@ -237,3 +237,39 @@ def test_criar_subdemanda_vinculada_e_listar_na_demanda_pai(client: TestClient, 
     subdemandas = subdemands_response.json()
     assert len(subdemandas) == 1
     assert subdemandas[0]['parent_demanda_id'] == demanda_pai.id
+
+
+def test_login_gera_cookie_http_only(client: TestClient):
+    response = client.post(
+        '/api/auth/login',
+        json={'email': 'admin@local', 'senha': 'Admin123!'},
+    )
+
+    assert response.status_code == 200
+    assert response.cookies.get('access_token')
+    set_cookie = response.headers.get('set-cookie', '')
+    assert 'HttpOnly' in set_cookie
+    assert 'Path=/' in set_cookie
+
+
+def test_login_rejeita_senha_invalida(client: TestClient):
+    response = client.post(
+        '/api/auth/login',
+        json={'email': 'admin@local', 'senha': 'senha-incorreta'},
+    )
+
+    assert response.status_code == 401
+    assert 'senha' in response.json()['detail'].lower()
+
+
+def test_logout_remove_cookie(client: TestClient):
+    login_response = client.post(
+        '/api/auth/login',
+        json={'email': 'admin@local', 'senha': 'Admin123!'},
+    )
+    assert login_response.status_code == 200
+
+    response = client.post('/api/auth/logout')
+
+    assert response.status_code == 200
+    assert 'access_token' not in response.cookies

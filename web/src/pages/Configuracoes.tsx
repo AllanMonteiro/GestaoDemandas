@@ -532,45 +532,44 @@ export default function Configuracoes({ refreshConfiguracaoNoHeader }: Props) {
 
       <div className="card grid gap-12">
         <h3>Senha de Login</h3>
-        {usuario?.role === 'ADMIN' ? (
-          <form className="grid gap-12" onSubmit={alterarSenhaLogin}>
-            <label className="form-row">
-              <span>Senha atual</span>
-              <input
-                type="password"
-                value={senhaAtual}
-                onChange={(e) => setSenhaAtual(e.target.value)}
-                placeholder="Digite a senha atual"
-                required
-              />
-            </label>
-            <label className="form-row">
-              <span>Nova senha</span>
-              <input
-                type="password"
-                value={novaSenha}
-                onChange={(e) => setNovaSenha(e.target.value)}
-                placeholder="Minimo 6 caracteres"
-                minLength={6}
-                required
-              />
-            </label>
-            <label className="form-row">
-              <span>Confirmar nova senha</span>
-              <input
-                type="password"
-                value={confirmacaoNovaSenha}
-                onChange={(e) => setConfirmacaoNovaSenha(e.target.value)}
-                placeholder="Repita a nova senha"
-                minLength={6}
-                required
-              />
-            </label>
-            <button type="submit">Alterar Senha</button>
-          </form>
-        ) : (
-          <p className="muted-text">Apenas ADMIN pode alterar senha de login.</p>
+        {usuario?.needs_password_change && (
+          <div className="error">Por segurança, altere sua senha inicial antes de continuar.</div>
         )}
+        <form className="grid gap-12" onSubmit={alterarSenhaLogin}>
+          <label className="form-row">
+            <span>Senha atual</span>
+            <input
+              type="password"
+              value={senhaAtual}
+              onChange={(e) => setSenhaAtual(e.target.value)}
+              placeholder="Digite a senha atual"
+              required
+            />
+          </label>
+          <label className="form-row">
+            <span>Nova senha</span>
+            <input
+              type="password"
+              value={novaSenha}
+              onChange={(e) => setNovaSenha(e.target.value)}
+              placeholder="Minimo 6 caracteres"
+              minLength={6}
+              required
+            />
+          </label>
+          <label className="form-row">
+            <span>Confirmar nova senha</span>
+            <input
+              type="password"
+              value={confirmacaoNovaSenha}
+              onChange={(e) => setConfirmacaoNovaSenha(e.target.value)}
+              placeholder="Repita a nova senha"
+              minLength={6}
+              required
+            />
+          </label>
+          <button type="submit">Alterar Senha</button>
+        </form>
       </div>
     </div>
   );

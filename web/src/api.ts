@@ -4,13 +4,10 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localho
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
+  withCredentials: true,
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
   return config;
 });
 
@@ -18,8 +15,16 @@ api.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
     if (axios.isAxiosError(error) && error.response?.status === 401) {
-      localStorage.removeItem('token');
-      window.location.href = '/';
+      const requestUrl = error.config?.url ?? '';
+      const isAuthRequest =
+        requestUrl.includes('/auth/me') ||
+        requestUrl.includes('/auth/login') ||
+        requestUrl.includes('/auth/logout');
+      const isPublicRoute =
+        window.location.pathname === '/' || window.location.pathname === '/login';
+      if (!isAuthRequest && !isPublicRoute) {
+        window.location.href = '/';
+      }
     }
     return Promise.reject(error);
   },
@@ -66,6 +71,9 @@ export interface Usuario {
   nome: string;
   email: string;
   role: Role;
+  needs_password_change: boolean;
+  is_locked: boolean;
+  last_login?: string | null;
   created_at: string;
 }
 

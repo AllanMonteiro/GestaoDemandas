@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import Optional
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -14,7 +14,7 @@ from app.models.user import User
 
 settings = get_settings()
 pwd_context = CryptContext(schemes=['pbkdf2_sha256'], deprecated='auto')
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl='/api/auth/login')
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl='/api/auth/login', auto_error=False)
 
 
 def hash_password(password: str) -> str:
@@ -55,7 +55,8 @@ def authenticate_user(db: Session, email: str, password: str) -> User:
 
 
 def get_current_user(
-    token: str = Depends(oauth2_scheme),
+    request: Request,
+    token: Optional[str] = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> User:
     credentials_exception = HTTPException(
@@ -63,6 +64,12 @@ def get_current_user(
         detail='Token inválido ou expirado.',
         headers={'WWW-Authenticate': 'Bearer'},
     )
+
+    if not token:
+        token = request.cookies.get('access_token')
+
+    if not token:
+        raise credentials_exception
 
     try:
         payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])

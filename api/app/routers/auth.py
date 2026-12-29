@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.rbac import require_roles
 from app.core.security import (
     authenticate_user,
@@ -16,10 +17,15 @@ from app.schemas.auth import AlterarSenhaRequest, MensagemAuthOut, TokenResponse
 from app.schemas.user import UserCreate, UserOut
 
 router = APIRouter(prefix='/api/auth', tags=['Autenticação'])
+settings = get_settings()
 
 
 @router.post('/login', response_model=TokenResponse)
-async def login(request: Request, db: Session = Depends(get_db)) -> TokenResponse:
+async def login(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
     content_type = request.headers.get('content-type', '').lower()
     email = ''
     senha = ''
@@ -45,7 +51,28 @@ async def login(request: Request, db: Session = Depends(get_db)) -> TokenRespons
 
     user = authenticate_user(db, email, senha)
     token = create_access_token(user.id)
+    response.set_cookie(
+        key='access_token',
+        value=token,
+        httponly=True,
+        secure=settings.COOKIE_SECURE,
+        samesite='none' if settings.COOKIE_SECURE else 'lax',
+        max_age=settings.JWT_EXPIRE_MINUTES * 60,
+        path='/',
+    )
     return TokenResponse(access_token=token, usuario=user)
+
+
+@router.post('/logout', response_model=MensagemAuthOut)
+def logout(response: Response) -> MensagemAuthOut:
+    response.delete_cookie(
+        key='access_token',
+        path='/',
+        httponly=True,
+        secure=settings.COOKIE_SECURE,
+        samesite='none' if settings.COOKIE_SECURE else 'lax',
+    )
+    return MensagemAuthOut(mensagem='Sessão encerrada com sucesso.')
 
 
 @router.post('/register', response_model=UserOut)
@@ -79,7 +106,7 @@ def me(current_user: User = Depends(get_current_user)) -> UserOut:
 def alterar_senha(
     payload: AlterarSenhaRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(RoleEnum.ADMIN)),
+    current_user: User = Depends(get_current_user),
 ) -> MensagemAuthOut:
     if not verify_password(payload.senha_atual, current_user.password_hash):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Senha atual invalida.')

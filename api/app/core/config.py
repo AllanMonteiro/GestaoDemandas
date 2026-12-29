@@ -12,17 +12,18 @@ class Settings(BaseSettings):
     JWT_SECRET: str = 'trocar_isto'
     JWT_ALGORITHM: str = 'HS256'
     JWT_EXPIRE_MINUTES: int = 480
+    COOKIE_SECURE: bool = False
 
     S3_ENDPOINT: str = 'http://minio:9000'
-    S3_ACCESS_KEY: str = 'minio'
-    S3_SECRET_KEY: str = 'minio12345'
+    S3_ACCESS_KEY: str = ''
+    S3_SECRET_KEY: str = ''
     S3_BUCKET: str = 'demandas-anexos'
     S3_REGION: str = 'us-east-1'
     S3_STRICT_STARTUP: bool = False
 
     CORS_ORIGINS: str = 'http://localhost:5173'
 
-    ADMIN_INITIAL_PASSWORD: str = 'admin123'
+    ADMIN_INITIAL_PASSWORD: str = ''
     MAX_UPLOAD_SIZE_MB: int = 50
     ALLOWED_UPLOAD_EXTENSIONS: str = (
         'pdf,jpg,jpeg,png,gif,bmp,webp,'
@@ -33,12 +34,17 @@ class Settings(BaseSettings):
     @field_validator('JWT_SECRET')
     @classmethod
     def jwt_secret_must_not_be_default(cls, v: str) -> str:
-        if v == 'trocar_isto':
+        secret = v.strip()
+        if not secret or secret == 'trocar_isto':
             raise ValueError(
-                "JWT_SECRET não pode ser o valor padrão 'trocar_isto'. "
+                "JWT_SECRET não pode ser vazio ou o valor padrão 'trocar_isto'. "
                 "Defina uma chave segura no arquivo .env ou variável de ambiente."
             )
-        return v
+        if len(secret) < 32:
+            raise ValueError(
+                'JWT_SECRET deve ter pelo menos 32 caracteres para segurança adequada.'
+            )
+        return secret
 
     @field_validator('DATABASE_URL')
     @classmethod

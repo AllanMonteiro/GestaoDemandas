@@ -14,10 +14,11 @@ function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem('token'));
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [configuracao, setConfiguracao] = useState<ConfiguracaoSistema | null>(null);
-  const [authResolved, setAuthResolved] = useState<boolean>(() => !localStorage.getItem('token'));
+  const [authResolved, setAuthResolved] = useState<boolean>(false);
+
+  const isAuthenticated = Boolean(usuario);
 
   const carregarUsuario = useCallback(async () => {
     const { data } = await api.get<Usuario>('/auth/me');
@@ -29,49 +30,42 @@ export default function App() {
     setConfiguracao(data);
   }, []);
 
-  const bootstrap = useCallback(
-    async (tokenValue: string | null = localStorage.getItem('token')) => {
-      if (!tokenValue) {
-        setAuthResolved(true);
-        return;
-      }
-      try {
-        await Promise.all([carregarUsuario(), carregarConfiguracao()]);
-      } catch {
-        localStorage.removeItem('token');
-        setToken(null);
-        setUsuario(null);
-        setConfiguracao(null);
-      } finally {
-        setAuthResolved(true);
-      }
-    },
-    [carregarUsuario, carregarConfiguracao],
-  );
+  const bootstrap = useCallback(async () => {
+    try {
+      await Promise.all([carregarUsuario(), carregarConfiguracao()]);
+    } catch {
+      setUsuario(null);
+      setConfiguracao(null);
+    } finally {
+      setAuthResolved(true);
+    }
+  }, [carregarUsuario, carregarConfiguracao]);
 
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
 
-  const onLogin = useCallback(
-    async (newToken: string) => {
-      setToken(newToken);
-      setAuthResolved(false);
-      await bootstrap(newToken);
-    },
-    [bootstrap],
-  );
+  const onLogin = useCallback(async () => {
+    setAuthResolved(false);
+    await bootstrap();
+  }, [bootstrap]);
 
-  const onLogout = useCallback(() => {
-    localStorage.removeItem('token');
-    setToken(null);
-    setUsuario(null);
-    setConfiguracao(null);
-    setAuthResolved(true);
+  const onLogout = useCallback(async () => {
+    try {
+      await api.post('/auth/logout');
+    } finally {
+      setUsuario(null);
+      setConfiguracao(null);
+      setAuthResolved(true);
+    }
   }, []);
 
   const rotas = (
-    <AppRoutes token={token} onLogin={onLogin} refreshConfiguracaoNoHeader={carregarConfiguracao} />
+    <AppRoutes
+      isAuthenticated={isAuthenticated}
+      onLogin={onLogin}
+      refreshConfiguracaoNoHeader={carregarConfiguracao}
+    />
   );
 
   return (
@@ -81,13 +75,13 @@ export default function App() {
         v7_relativeSplatPath: true,
       }}
     >
-      {token && !authResolved ? (
+      {!authResolved ? (
         <main className="page-container">
           <div className="card loading-card">Validando sessão...</div>
         </main>
       ) : (
         <div className="app-shell">
-          {token ? (
+          {isAuthenticated ? (
             <div className="layout-auth">
               <aside className="sidebar">
                 <div className="brand">
